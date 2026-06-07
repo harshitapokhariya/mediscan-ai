@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { 
   users, type User, type InsertUser,
   diseasePredictions, type DiseasePrediction, type InsertDiseasePrediction,
@@ -98,4 +99,62 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+export class MemStorage implements IStorage {
+  private users = new Map<string, User>();
+  private diseasePredictions: DiseasePrediction[] = [];
+  private drugRecommendations: DrugRecommendation[] = [];
+  private heartAssessments: HeartAssessment[] = [];
+  private chatMessages: ChatMessage[] = [];
+
+  async getUser(id: string) { return this.users.get(id); }
+  async getUserByUsername(username: string) {
+    return [...this.users.values()].find(u => u.username === username);
+  }
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const user: User = { ...insertUser, id: randomUUID(), createdAt: new Date() };
+    this.users.set(user.id, user);
+    return user;
+  }
+
+  async createDiseasePrediction(p: InsertDiseasePrediction & { userId?: string }): Promise<DiseasePrediction> {
+    const record: DiseasePrediction = { id: randomUUID(), userId: p.userId ?? null, symptoms: p.symptoms, additionalInfo: p.additionalInfo ?? null, prediction: p.prediction as any ?? null, createdAt: new Date() };
+    this.diseasePredictions.push(record);
+    return record;
+  }
+  async getDiseasePredictions(userId?: string) {
+    return userId ? this.diseasePredictions.filter(r => r.userId === userId) : [...this.diseasePredictions];
+  }
+
+  async createDrugRecommendation(r: InsertDrugRecommendation & { userId?: string }): Promise<DrugRecommendation> {
+    const record: DrugRecommendation = { id: randomUUID(), userId: r.userId ?? null, currentMedication: r.currentMedication, reason: r.reason ?? null, medicalConditions: r.medicalConditions ?? null, alternatives: r.alternatives as any ?? null, createdAt: new Date() };
+    this.drugRecommendations.push(record);
+    return record;
+  }
+  async getDrugRecommendations(userId?: string) {
+    return userId ? this.drugRecommendations.filter(r => r.userId === userId) : [...this.drugRecommendations];
+  }
+
+  async createHeartAssessment(a: InsertHeartAssessment & { userId?: string }): Promise<HeartAssessment> {
+    const record: HeartAssessment = { id: randomUUID(), userId: a.userId ?? null, age: a.age, gender: a.gender, height: a.height, weight: a.weight, smoker: a.smoker ?? null, regularExercise: a.regularExercise ?? null, highStress: a.highStress ?? null, familyHistory: a.familyHistory ?? null, diabetes: a.diabetes ?? null, highBloodPressure: a.highBloodPressure ?? null, highCholesterol: a.highCholesterol ?? null, riskAssessment: a.riskAssessment as any ?? null, createdAt: new Date() };
+    this.heartAssessments.push(record);
+    return record;
+  }
+  async getHeartAssessments(userId?: string) {
+    return userId ? this.heartAssessments.filter(r => r.userId === userId) : [...this.heartAssessments];
+  }
+
+  async createChatMessage(m: InsertChatMessage & { userId?: string }): Promise<ChatMessage> {
+    const record: ChatMessage = { id: randomUUID(), userId: m.userId ?? null, sessionId: m.sessionId, message: m.message, response: m.response ?? null, isUser: m.isUser, createdAt: new Date() };
+    this.chatMessages.push(record);
+    return record;
+  }
+  async getChatMessages(sessionId: string, userId?: string) {
+    let msgs = this.chatMessages.filter(m => m.sessionId === sessionId);
+    if (userId) msgs = msgs.filter(m => m.userId === userId);
+    return msgs.sort((a, b) => new Date(a.createdAt!).getTime() - new Date(b.createdAt!).getTime());
+  }
+}
+
+export const storage: IStorage = process.env.DATABASE_URL
+  ? new DatabaseStorage()
+  : new MemStorage();
